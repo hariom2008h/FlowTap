@@ -7,6 +7,8 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.flowtap.app.data.FlowRepository
+import com.flowtap.app.engine.AiShortcutAssistant
+import com.flowtap.app.engine.GeminiChatTurn
 import com.flowtap.app.engine.GeminiClient
 import com.flowtap.app.engine.ShortcutEngine
 import com.flowtap.app.model.*
@@ -43,7 +45,9 @@ data class FlowUiState(
     val homeQuery: String = "",
     val homeFilter: String = "All",
     val galleryQuery: String = "",
-    val galleryCat: String = "All"
+    val galleryCat: String = "All",
+    val aiMessages: List<AiChatMessage> = emptyList(),
+    val aiThinking: Boolean = false
 )
 
 class FlowViewModel(application: Application) : AndroidViewModel(application) {
@@ -270,6 +274,117 @@ class FlowViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             onDone(result)
+        }
+    }
+
+    fun sendAiMessage(userText: String) {
+        val clean = userText.trim()
+        if (clean.isBlank() || _uiState.value.aiThinking) return
+        val userMsg = AiChatMessage(
+            id = "u-${System.currentTimeMillis()}",
+            isUser = true,
+            text = clean
+        )
+        val updatedHistory = _uiState.value.aiMessages + userMsg
+        _uiState.update { it.copy(aiMessages = updatedHistory, aiThinking = true) }
+
+        val turns = buildList<GeminiChatTurn> {
+            updatedHistory.filter { !it.isError }.takeLast(14).forEach { msg ->
+                val content = if (!msg.isUser && msg.flow != null) {
+                    "${msg.text}\n[Generated Flow JSON: ${AiShortcutAssistant.flowToCompactJson(msg.flow)}]"
+                } else {
+                    msg.text
+                }
+                if (isEmpty() && !msg.isUser) return@forEach
+                val prev = lastOrNull()
+                if (prev != null && prev.isUser == msg.isUser) {
+                    this[lastIndex] = prev.copy(text = "${prev.text}\n$content")
+                } else {
+                    add(GeminiChatTurn(isUser = msg.isUser, text = content))
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            val res = AiShortcutAssistant.respond(
+                apiKey = _uiState.value.geminiApiKey,
+                model = _uiState.value.geminiModel,
+                history = turns,
+                existingShortcutsCount = _uiState.value.shortcuts.size
+            )
+            val botMsg = AiChatMessage(
+                id = "ai-${System.currentTimeMillis()}",
+                isUser = false,
+                text = res.reply,
+                flow = res.flow,
+                quickReplies = res.quickReplies,
+                isError = res.isError
+            )
+            _uiState.update {
+                it.copy(
+                    aiMessages = it.aiMessages + botMsg,
+                    aiThinking = false
+                )
+            }
+        }
+    }
+
+    fun resetAiChat() {
+        _uiState.update { it.copy(aiMessages = emptyList(), aiThinking = false) }
+    }
+
+    fun saveAiFlow(messageId: String, flow: ShortcutFlow, openInEditor: Boolean): ShortcutFlow {
+        val existingId = _uiState.value.aiMessages.firstOrNull { it.id == messageId }?.savedFlowId
+        val existingFlow = existingId?.let { id -> _uiState.value.shortcuts.firstOrNull { it.id == id } }
+        if (existingFlow != null) {
+            if (openInEditor) {
+                _uiState.update { it.copy(editingShortcutId = existingFlow.id) }
+            }
+            return existingFlow
+        }
+
+        val saved = flow.copy(id = "ai-${System.currentTimeMillis()}")
+        val updated = listOf(saved) + _uiState.value.shortcuts
+        repo.saveShortcuts(updated); syncSystem(updated)
+        _uiState.update { st ->
+            st.copy(
+                shortcuts = updated,
+                editingShortcutId = if (openInEditor) saved.id else st.editingShortcutId,
+                aiMessages = st.aiMessages.map { m ->
+                    if (m.id == messageId) m.copy(savedFlowId = saved.id) else m
+                }
+            )
+        }
+        return saved
+    }
+
+    fun openAiChatWithFlow(flow: ShortcutFlow) {
+        val ts = System.currentTimeMillis()
+        val uMsg = AiChatMessage(
+            id = "u-ctx-$ts",
+            isUser = true,
+            text = "Mujhe '${flow.title}' shortcut ko modify ya samajhna hai."
+        )
+        val aMsg = AiChatMessage(
+            id = "ai-ctx-${ts + 1}",
+            isUser = false,
+            text = "Main '${flow.title}' (${flow.steps.size} steps) ko dekh raha hoon. Batao isme kya badalna hai, ya poochho yeh kaise kaam karta hai!",
+            flow = flow,
+            quickReplies = listOf(
+                "Isme Speak aloud add karo",
+                "Isme Notification alert add karo",
+                "Yeh shortcut kaise kaam karta hai?",
+                "Trigger change karna hai"
+            )
+        )
+        _uiState.update {
+            it.copy(
+                activeTab = 1,
+                editingShortcutId = null,
+                showSettings = false,
+                aiMessages = listOf(uMsg, aMsg),
+                aiThinking = false
+            )
         }
     }
 

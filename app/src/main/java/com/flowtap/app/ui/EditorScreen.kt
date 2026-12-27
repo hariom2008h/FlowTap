@@ -83,6 +83,7 @@ fun EditorScreen(
     onBack: () -> Unit,
     onSave: (ShortcutFlow) -> Unit,
     onTest: (ShortcutFlow) -> Unit,
+    onOpenAiChat: ((ShortcutFlow) -> Unit)? = null,
     snackbarHostState: SnackbarHostState
 ) {
     var draft by remember(flow.id) { mutableStateOf(flow) }
@@ -329,6 +330,20 @@ fun EditorScreen(
                             }
                         }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (onOpenAiChat != null) {
+                                item {
+                                    AssistChip(
+                                        onClick = {
+                                            showSmartBar = false
+                                            onOpenAiChat(draft)
+                                        },
+                                        leadingIcon = {
+                                            Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(14.dp))
+                                        },
+                                        label = { Text("Chat with AI", style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
                             items(listOf("Torch on + vibrate", "Battery notify", "OTP copy", "Wi-Fi panel")) { sample ->
                                 SuggestionChip(
                                     onClick = { applySmartPrompt(sample) },

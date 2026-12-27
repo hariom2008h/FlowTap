@@ -125,3 +125,13 @@ data class PermissionStatus(
             dndAccessGranted
         ).count { it }
 }
+
+data class AiChatMessage(
+    val id: String,
+    val isUser: Boolean,
+    val text: String,
+    val flow: ShortcutFlow? = null,
+    val quickReplies: List<String> = emptyList(),
+    val savedFlowId: String? = null,
+    val isError: Boolean = false
+)

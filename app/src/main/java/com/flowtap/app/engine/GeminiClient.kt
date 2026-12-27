@@ -11,6 +11,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
+data class GeminiChatTurn(
+    val isUser: Boolean,
+    val text: String
+)
+
 object GeminiClient {
     const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
     val AVAILABLE_MODELS = listOf(
@@ -35,10 +40,28 @@ object GeminiClient {
         model: String = DEFAULT_MODEL,
         prompt: String,
         systemInstruction: String = "You are a concise voice & automation assistant inside an Android shortcuts app. Reply clearly in 1-3 short sentences without markdown symbols."
+    ): Pair<Boolean, String> = chat(
+        apiKey = apiKey,
+        model = model,
+        history = listOf(GeminiChatTurn(isUser = true, text = prompt)),
+        systemInstruction = systemInstruction,
+        expectJson = false
+    )
+
+    suspend fun chat(
+        apiKey: String,
+        model: String = DEFAULT_MODEL,
+        history: List<GeminiChatTurn>,
+        systemInstruction: String = "",
+        expectJson: Boolean = false
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
         if (cleanKey.isBlank()) {
             return@withContext false to "Gemini API key missing — add it in Settings"
+        }
+        val cleanTurns = history.filter { it.text.isNotBlank() }
+        if (cleanTurns.isEmpty() || !cleanTurns.last().isUser) {
+            return@withContext false to "User message required"
         }
         val safeModel = normalizeModel(model)
         runCatching {
@@ -47,9 +70,19 @@ object GeminiClient {
             val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 15000
-                readTimeout = 25000
+                readTimeout = 45000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            }
+
+            val contentsArr = JSONArray()
+            cleanTurns.forEach { turn ->
+                contentsArr.put(
+                    JSONObject().apply {
+                        put("role", if (turn.isUser) "user" else "model")
+                        put("parts", JSONArray().put(JSONObject().put("text", turn.text)))
+                    }
+                )
             }
 
             val payload = JSONObject().apply {
@@ -58,10 +91,12 @@ object GeminiClient {
                         put("parts", JSONArray().put(JSONObject().put("text", systemInstruction)))
                     })
                 }
-                put("contents", JSONArray().put(JSONObject().apply {
-                    put("role", "user")
-                    put("parts", JSONArray().put(JSONObject().put("text", prompt)))
-                }))
+                put("contents", contentsArr)
+                if (expectJson) {
+                    put("generationConfig", JSONObject().apply {
+                        put("responseMimeType", "application/json")
+                    })
+                }
             }
 
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->

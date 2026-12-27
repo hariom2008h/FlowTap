@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
@@ -72,6 +73,7 @@ fun FlowTapApp(viewModel: FlowViewModel, incomingSharedText: String = "") {
                 viewModel.updateShortcut(updated)
                 viewModel.runShortcut(updated, showConsole = true)
             },
+            onOpenAiChat = { draft -> viewModel.openAiChatWithFlow(draft) },
             snackbarHostState = snackbarHostState
         )
 
@@ -97,8 +99,9 @@ fun FlowTapApp(viewModel: FlowViewModel, incomingSharedText: String = "") {
                 ) {
                     val items = listOf(
                         Triple("Shortcuts", Icons.Rounded.GridView, 0),
-                        Triple("Gallery", Icons.Rounded.Explore, 1),
-                        Triple("Activity", Icons.Rounded.History, 2)
+                        Triple("AI Chat", Icons.Rounded.AutoAwesome, 1),
+                        Triple("Gallery", Icons.Rounded.Explore, 2),
+                        Triple("Activity", Icons.Rounded.History, 3)
                     )
                     items.forEach { (label, icon, idx) ->
                         NavigationBarItem(
@@ -176,7 +179,30 @@ fun FlowTapApp(viewModel: FlowViewModel, incomingSharedText: String = "") {
                         onOpenSettings = { viewModel.setShowSettings(true) }
                     )
 
-                    1 -> GalleryScreen(
+                    1 -> AiChatScreen(
+                        messages = state.aiMessages,
+                        isThinking = state.aiThinking,
+                        geminiApiKey = state.geminiApiKey,
+                        geminiModel = state.geminiModel,
+                        dark = dark,
+                        onSendMessage = viewModel::sendAiMessage,
+                        onResetChat = viewModel::resetAiChat,
+                        onSaveFlow = { msgId, flow, openEditor ->
+                            val saved = viewModel.saveAiFlow(msgId, flow, openEditor)
+                            if (!openEditor) {
+                                scope.launch {
+                                    val res = snackbarHostState.showSnackbar("Saved '${saved.title}'", "View")
+                                    if (res == SnackbarResult.ActionPerformed) viewModel.selectTab(0)
+                                }
+                            }
+                        },
+                        onTestFlow = { flow ->
+                            viewModel.runShortcut(flow, showConsole = true)
+                        },
+                        onOpenSettings = { viewModel.setShowSettings(true) }
+                    )
+
+                    2 -> GalleryScreen(
                         state = state,
                         onSearch = viewModel::updateGallerySearch,
                         onCategory = viewModel::updateGalleryCat,
@@ -192,7 +218,7 @@ fun FlowTapApp(viewModel: FlowViewModel, incomingSharedText: String = "") {
                         }
                     )
 
-                    2 -> ActivityScreen(
+                    3 -> ActivityScreen(
                         logs = state.logs,
                         dark = dark,
                         onClearLogs = viewModel::clearLogs,
