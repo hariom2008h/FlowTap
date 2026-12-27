@@ -7,4 +7,4 @@
     android:canRetrieveWindowContent="false"
     android:description="@string/accessibility_description"
     android:notificationTimeout="300"
-    android:settingsActivity="com.flowtap.app.MainActivity" />
+    android:settingsActivity="com.flowtap.app.ui.FlowDiagnosticsActivity" />

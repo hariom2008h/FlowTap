@@ -190,11 +190,24 @@
         <service
             android:name=".service.FlowKeepAliveService"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps user-configured accessibility and notification automations active in the background." />
         </service>
+
+        <!-- Service Health & Xiaomi HyperOS Anti-Kill Diagnostics Screen -->
+        <activity
+            android:name=".ui.FlowDiagnosticsActivity"
+            android:exported="true"
+            android:label="Service Health &amp; Fix" />
+
+        <!-- Initializes crash capture & foreground lifecycle tracking at process creation -->
+        <provider
+            android:name=".service.FlowInitProvider"
+            android:authorities="${applicationId}.flowinitprovider"
+            android:exported="false" />
 
         <!-- Restore Keep-Alive Service on boot or app update -->
         <receiver

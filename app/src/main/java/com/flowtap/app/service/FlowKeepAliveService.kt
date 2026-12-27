@@ -39,12 +39,45 @@ class FlowKeepAliveService : Service() {
                         PermissionChecker.isNotificationListenerEnabled(appCtx)
                     )
                 val intent = Intent(appCtx, FlowKeepAliveService::class.java)
-                if (shouldRun) {
+                if (!shouldRun) {
+                    if (isRunning) {
+                        FlowHealthTracker.recordEvent(appCtx, "keepalive_stop_requested")
+                    }
+                    appCtx.stopService(intent)
+                    return@runCatching
+                }
+                if (isRunning) {
+                    // Already active as foreground service; avoid redundant background startForegroundService IPC.
+                    return@runCatching
+                }
+                if (FlowHealthTracker.canStartForegroundService(appCtx)) {
                     ContextCompat.startForegroundService(appCtx, intent)
                 } else {
-                    appCtx.stopService(intent)
+                    FlowHealthTracker.recordEvent(
+                        appCtx,
+                        "keepalive_deferred(bg_battery_restricted)"
+                    )
                 }
+            }.onFailure { err ->
+                FlowHealthTracker.recordError(context.applicationContext, "keepalive_sync", err)
             }
+        }
+
+        fun syncFromBackgroundIfAllowed(context: Context) {
+            sync(context)
+        }
+
+        fun syncOnBootIfSafe(context: Context) {
+            val appCtx = context.applicationContext
+            // Never launch specialUse FGS from BOOT_COMPLETED on Android 14+ unless battery opt is ignored
+            // (Android binds AccessibilityService directly at boot and will sync safely then if allowed).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                !FlowHealthTracker.isBatteryOptimizationIgnored(appCtx)
+            ) {
+                FlowHealthTracker.recordEvent(appCtx, "boot_keepalive_deferred_a14plus")
+                return
+            }
+            sync(appCtx)
         }
 
         fun stop(context: Context) {
@@ -57,19 +90,46 @@ class FlowKeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        ensureForeground()
+        promoteToForegroundSafely()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ensureForeground()
-        return START_STICKY
+        promoteToForegroundSafely()
+        // Use START_NOT_STICKY so Android 12–16 never attempts a background restart with a null Intent
+        // (which triggers ForegroundServiceStartNotAllowedException / DidNotStartInTimeException crashes).
+        return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        FlowHealthTracker.recordEvent(applicationContext, "keepalive_timeout(type=$fgsType)")
+        isRunning = false
+        runCatching { stopSelf() }
+        super.onTimeout(startId, fgsType)
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        FlowHealthTracker.recordEvent(applicationContext, "keepalive_task_removed")
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
         isRunning = false
+        FlowHealthTracker.recordEvent(applicationContext, "keepalive_destroyed")
         super.onDestroy()
+    }
+
+    private fun promoteToForegroundSafely() {
+        val ok = FlowHealthTracker.startKeepAliveForeground(this, CHANNEL_ID, NOTIF_ID)
+        if (ok) {
+            if (!isRunning) {
+                FlowHealthTracker.recordEvent(applicationContext, "keepalive_started")
+            }
+            isRunning = true
+        } else {
+            isRunning = false
+        }
     }
 
     private fun ensureForeground() {

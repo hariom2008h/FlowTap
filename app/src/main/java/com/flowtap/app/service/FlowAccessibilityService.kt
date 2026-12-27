@@ -46,7 +46,10 @@ class FlowAccessibilityService : AccessibilityService() {
             super.onServiceConnected()
             lastPackage = ""
             isConnected = true
-            FlowKeepAliveService.sync(applicationContext)
+            FlowHealthTracker.recordEvent(applicationContext, "a11y_connected")
+            FlowKeepAliveService.syncFromBackgroundIfAllowed(applicationContext)
+        }.onFailure { err ->
+            FlowHealthTracker.recordError(applicationContext, "a11y_onServiceConnected", err)
         }
     }
 
@@ -86,10 +89,19 @@ class FlowAccessibilityService : AccessibilityService() {
                                 due.forEach { sc ->
                                     lastTriggeredAt[sc.id] = SystemClock.elapsedRealtime()
                                     runCatching { engine.runFlow(sc) }
+                                        .onFailure { err ->
+                                            FlowHealthTracker.recordError(
+                                                applicationContext,
+                                                "a11y_runFlow_${sc.id}",
+                                                err
+                                            )
+                                        }
                                 }
                             }
                         }
                     }
+                }.onFailure { err ->
+                    FlowHealthTracker.recordError(applicationContext, "a11y_event_coro", err)
                 }
             }
         }
@@ -99,11 +111,36 @@ class FlowAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         isConnected = false
+        FlowHealthTracker.recordEvent(applicationContext, "a11y_unbound")
         return super.onUnbind(intent)
+    }
+
+    override fun onRebind(intent: Intent?) {
+        super.onRebind(intent)
+        isConnected = true
+        FlowHealthTracker.recordEvent(applicationContext, "a11y_rebound")
+        FlowKeepAliveService.syncFromBackgroundIfAllowed(applicationContext)
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        FlowHealthTracker.recordEvent(applicationContext, "a11y_task_removed")
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            runCatching {
+                sharedEngine?.shutdown()
+                sharedEngine = null
+                FlowHealthTracker.recordEvent(applicationContext, "a11y_trim_mem_$level")
+            }
+        }
     }
 
     override fun onDestroy() {
         isConnected = false
+        FlowHealthTracker.recordEvent(applicationContext, "a11y_destroyed")
         runCatching { sharedEngine?.shutdown() }
         sharedEngine = null
         runCatching { scope.cancel() }
