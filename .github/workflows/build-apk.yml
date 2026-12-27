@@ -1,0 +1,89 @@
+name: Build FlowTap Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Assemble Debug & Release APKs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Accept Android SDK Licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Read Version Metadata
+        id: meta
+        shell: bash
+        run: |
+          VER_NAME=$(grep -hoPm1 'versionName\s*=?\s*"\K[^"]+' app/build.gradle.kts | tr -d '\r\n')
+          VER_CODE=$(grep -hoPm1 'versionCode\s*=?\s*\K[0-9]+' app/build.gradle.kts | tr -d '\r\n')
+          [ -z "$VER_NAME" ] && VER_NAME="3.4.2"
+          [ -z "$VER_CODE" ] && VER_CODE="11"
+          PREFIX="FlowTap-v${VER_NAME}-b${VER_CODE}-run${{ github.run_number }}"
+          echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
+
+      - name: Build Debug & Release APKs
+        shell: bash
+        run: |
+          set +e
+          gradle assembleDebug assembleRelease --no-daemon --console=plain 2>&1 | tee build_output.log
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            echo ""
+            echo "================ EXACT ERROR SUMMARY ================"
+            grep -E "^e:|^FAILURE:|What went wrong:|> Compilation error|> Task .* FAILED" build_output.log | tail -n 30 || tail -n 40 build_output.log
+            echo "====================================================="
+            exit "$STATUS"
+          fi
+
+      - name: Package Versioned APKs
+        shell: bash
+        run: |
+          mkdir -p _dist
+          cp app/build/outputs/apk/debug/*.apk "_dist/${{ steps.meta.outputs.prefix }}-debug.apk"
+          cp app/build/outputs/apk/release/*.apk "_dist/${{ steps.meta.outputs.prefix }}-release-unsigned.apk"
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.prefix }}-debug
+          path: _dist/*-debug.apk
+          retention-days: 30
+
+      - name: Upload Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.prefix }}-release-unsigned
+          path: _dist/*-release-unsigned.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            _dist/*-debug.apk
+            _dist/*-release-unsigned.apk

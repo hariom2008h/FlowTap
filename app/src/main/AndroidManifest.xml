@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.FlowTap">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.FlowTap">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Transparent headless runner: executes shortcuts without opening FlowTap -->
+        <activity
+            android:name=".ShortcutRunnerActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.FlowTap.Transparent">
+            <intent-filter>
+                <action android:name="com.flowtap.app.ACTION_RUN_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Home Screen 4-Button Quick Deck Widget -->
+        <receiver
+            android:name=".widget.FlowTapWidgetProvider"
+            android:exported="true"
+            android:label="FlowTap Quick Deck">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/flowtap_widget_info" />
+        </receiver>
+
+        <!-- Home Screen 1-Tap Single Pill Widget (2x1) -->
+        <receiver
+            android:name=".widget.FlowTapSingleWidgetProvider"
+            android:exported="true"
+            android:label="FlowTap 1-Tap Pill">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/flowtap_widget_single_info" />
+        </receiver>
+
+        <!-- Home Screen 6-Tile Mini Grid Widget (4x3) -->
+        <receiver
+            android:name=".widget.FlowTap6GridWidgetProvider"
+            android:exported="true"
+            android:label="FlowTap 6-Tile Deck">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/flowtap_widget_6grid_info" />
+        </receiver>
+
+        <!-- Quick Settings Tile 1 -->
+        <service
+            android:name=".service.FlowQuickTile1Service"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_bolt"
+            android:label="FlowTap Tile 1"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Quick Settings Tile 2 -->
+        <service
+            android:name=".service.FlowQuickTile2Service"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_bolt"
+            android:label="FlowTap Tile 2"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Quick Settings Tile 3 -->
+        <service
+            android:name=".service.FlowQuickTile3Service"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_bolt"
+            android:label="FlowTap Tile 3"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Quick Settings Tile 4 -->
+        <service
+            android:name=".service.FlowQuickTile4Service"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_bolt"
+            android:label="FlowTap Tile 4"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Quick Settings Tile 5 -->
+        <service
+            android:name=".service.FlowQuickTile5Service"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_bolt"
+            android:label="FlowTap Tile 5"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Quick Settings Tile 6 -->
+        <service
+            android:name=".service.FlowQuickTile6Service"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_bolt"
+            android:label="FlowTap Tile 6"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- App Open Trigger via AccessibilityService -->
+        <service
+            android:name=".service.FlowAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Notification Trigger (UPI / SMS / App alerts) -->
+        <service
+            android:name=".service.FlowNotificationListener"
+            android:exported="true"
+            android:label="@string/notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Silent Keep-Alive Foreground Service (prevents OEM Accessibility kill) -->
+        <service
+            android:name=".service.FlowKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps user-configured accessibility and notification automations active in the background." />
+        </service>
+
+        <!-- Restore Keep-Alive Service on boot or app update -->
+        <receiver
+            android:name=".service.FlowBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+</manifest>

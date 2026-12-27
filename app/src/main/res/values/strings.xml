@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">FlowTap</string>
+    <string name="accessibility_label">FlowTap App Triggers</string>
+    <string name="accessibility_description">Detects when selected apps open so your FlowTap automations can run automatically.</string>
+    <string name="notification_listener_label">FlowTap Notification Triggers</string>
+</resources>
