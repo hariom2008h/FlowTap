@@ -257,7 +257,7 @@ fun LivePromptDialog(
         PromptType.INPUT -> {
             var inputText by remember(request) { mutableStateOf(request.defaultValue) }
             AlertDialog(
-                onDismissRequest = { onResult(request.defaultValue) },
+                onDismissRequest = { onResult(null) },
                 title = { Text(request.title) },
                 text = {
                     OutlinedTextField(
@@ -272,7 +272,7 @@ fun LivePromptDialog(
                     Button(onClick = { onResult(inputText) }) { Text("Continue") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { onResult(request.defaultValue) }) { Text("Cancel") }
+                    TextButton(onClick = { onResult(null) }) { Text("Cancel") }
                 }
             )
         }

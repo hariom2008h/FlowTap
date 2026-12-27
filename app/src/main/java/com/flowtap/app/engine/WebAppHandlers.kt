@@ -26,6 +26,26 @@ import java.net.URLEncoder
 object WebAppHandlers {
     private val prettyJson = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
+    fun normalizeWhatsAppPhone(input: String): String {
+        val rawPhone = input.replace(Regex("[^0-9+]"), "")
+        return when {
+            rawPhone.startsWith("+") -> rawPhone.removePrefix("+")
+            rawPhone.length == 11 && rawPhone.startsWith("0") -> "91${rawPhone.drop(1)}"
+            rawPhone.length == 10 -> "91$rawPhone"
+            else -> rawPhone
+        }
+    }
+
+    fun buildWhatsAppUri(normalizedPhone: String, message: String): String? {
+        if (normalizedPhone.length < 7) return null
+        val rawMsg = message.trim()
+        return if (rawMsg.isBlank()) {
+            "https://wa.me/$normalizedPhone"
+        } else {
+            "https://wa.me/$normalizedPhone?text=${URLEncoder.encode(rawMsg, "UTF-8")}"
+        }
+    }
+
     private fun launch(context: Context, intent: Intent): Boolean = runCatching {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
@@ -125,11 +145,14 @@ object WebAppHandlers {
                 }
             }
             "WHATSAPP_CHAT" -> {
-                val rawPhone = pill("phone").replace(Regex("[^0-9+]"), "")
-                val phone = if (rawPhone.length == 10) "91$rawPhone" else rawPhone.removePrefix("+")
-                val msg = URLEncoder.encode(pill("msg"), "UTF-8")
-                val ok = launch(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$phone?text=$msg")))
-                ok to if (ok) "Opened WhatsApp for $phone" else "Could not open WhatsApp"
+                val normalized = normalizeWhatsAppPhone(pill("phone"))
+                val uriStr = buildWhatsAppUri(normalized, pill("msg"))
+                if (uriStr == null) {
+                    false to "No WhatsApp number entered — WhatsApp not opened"
+                } else {
+                    val ok = launch(context, Intent(Intent.ACTION_VIEW, Uri.parse(uriStr)))
+                    ok to if (ok) "Opened WhatsApp for $normalized" else "Could not open WhatsApp"
+                }
             }
             "COMPOSE_SMS" -> {
                 val phone = pill("phone").replace(Regex("[^0-9+]"), "")

@@ -223,12 +223,24 @@ class ShortcutEngine(private val context: Context) {
                         // VOICE & GEMINI AI
                         "VOICE_INPUT" -> {
                             val label = pill("prompt").ifBlank { "Speak now..." }
-                            val spoken = onPrompt?.invoke(PromptRequest(PromptType.VOICE, label)).orEmpty().trim()
-                            vars["[Voice]"] = spoken
-                            vars["[Input]"] = spoken
-                            vars["[Result]"] = spoken
-                            stepOk = spoken.isNotBlank()
-                            stepOut = if (stepOk) "Voice: \"$spoken\"" else "No voice input"
+                            if (onPrompt != null) {
+                                val res = onPrompt.invoke(PromptRequest(PromptType.VOICE, label))
+                                if (res == null) {
+                                    stepOut = "Cancelled by user"
+                                    stopNow = true
+                                } else {
+                                    val spoken = res.trim()
+                                    vars["[Voice]"] = spoken
+                                    vars["[Input]"] = spoken
+                                    vars["[Result]"] = spoken
+                                    stepOk = spoken.isNotBlank()
+                                    stepOut = if (stepOk) "Voice: \"$spoken\"" else "No voice input"
+                                }
+                            } else {
+                                stepOk = false
+                                stepOut = "Prompt unavailable in background"
+                                stopNow = true
+                            }
                         }
                         "GEMINI_ASK", "GEMINI_SUMMARIZE", "GEMINI_TRANSLATE", "GEMINI_REPLY" -> {
                             val repo = FlowRepository(context)
@@ -258,18 +270,40 @@ class ShortcutEngine(private val context: Context) {
                         "ASK_INPUT" -> {
                             val promptTitle = pill("prompt").ifBlank { "Enter value" }
                             val defVal = pill("def")
-                            val ans = onPrompt?.invoke(PromptRequest(PromptType.INPUT, promptTitle, defaultValue = defVal)) ?: defVal
-                            vars["[Input]"] = ans
-                            vars["[Result]"] = ans
-                            stepOut = "Input: \"$ans\""
+                            if (onPrompt != null) {
+                                val res = onPrompt.invoke(PromptRequest(PromptType.INPUT, promptTitle, defaultValue = defVal))
+                                if (res == null) {
+                                    stepOut = "Cancelled by user"
+                                    stopNow = true
+                                } else {
+                                    vars["[Input]"] = res
+                                    vars["[Result]"] = res
+                                    stepOut = "Input: \"$res\""
+                                }
+                            } else {
+                                vars["[Input]"] = defVal
+                                vars["[Result]"] = defVal
+                                stepOut = "Input: \"$defVal\""
+                            }
                         }
                         "CHOOSE_MENU" -> {
                             val opts = pill("opts").split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                            val picked = onPrompt?.invoke(PromptRequest(PromptType.MENU, pill("title").ifBlank { "Choose option" }, options = opts))
-                                ?: opts.firstOrNull().orEmpty()
-                            vars["[Choice]"] = picked
-                            vars["[Result]"] = picked
-                            stepOut = "Selected: $picked"
+                            if (onPrompt != null) {
+                                val res = onPrompt.invoke(PromptRequest(PromptType.MENU, pill("title").ifBlank { "Choose option" }, options = opts))
+                                if (res == null) {
+                                    stepOut = "Cancelled by user"
+                                    stopNow = true
+                                } else {
+                                    vars["[Choice]"] = res
+                                    vars["[Result]"] = res
+                                    stepOut = "Selected: $res"
+                                }
+                            } else {
+                                val picked = opts.firstOrNull().orEmpty()
+                                vars["[Choice]"] = picked
+                                vars["[Result]"] = picked
+                                stepOut = "Selected: $picked"
+                            }
                         }
                         "SHOW_ALERT", "SHOW_RESULT_CARD" -> {
                             val t = pill("title").ifBlank { flow.title }

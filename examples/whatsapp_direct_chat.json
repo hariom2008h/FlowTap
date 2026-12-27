@@ -1,0 +1,112 @@
+{
+  "id": "whatsapp-direct-safe",
+  "title": "WhatsApp Direct",
+  "iconKey": "chat",
+  "isAutomation": false,
+  "enabled": true,
+  "triggerLabel": "1-Tap • Cancel Safe",
+  "steps": [
+    {
+      "id": "wa_ask_1",
+      "role": "LOGIC",
+      "badge": "Prompt",
+      "type": "ASK_INPUT",
+      "indent": false,
+      "parts": [
+        {
+          "isPill": false,
+          "value": "Ask user"
+        },
+        {
+          "isPill": true,
+          "key": "prompt",
+          "value": "Enter WhatsApp number (10 digits or +91...)",
+          "freeText": true
+        },
+        {
+          "isPill": false,
+          "value": "default"
+        },
+        {
+          "isPill": true,
+          "key": "def",
+          "value": "",
+          "freeText": true
+        }
+      ]
+    },
+    {
+      "id": "wa_if_2",
+      "role": "LOGIC",
+      "badge": "If",
+      "type": "IF_CONDITION",
+      "indent": false,
+      "parts": [
+        {
+          "isPill": false,
+          "value": "If"
+        },
+        {
+          "isPill": true,
+          "key": "cond",
+          "value": "Input",
+          "options": ["Time", "Battery %", "Charging", "Clipboard", "Input", "Result", "Var"]
+        },
+        {
+          "isPill": true,
+          "key": "op",
+          "value": "not empty",
+          "options": ["is after", "is before", "is below", "is above", "contains", "equals", "not empty"]
+        },
+        {
+          "isPill": true,
+          "key": "val",
+          "value": "",
+          "freeText": true
+        }
+      ]
+    },
+    {
+      "id": "wa_open_3",
+      "role": "ACTION",
+      "badge": "WhatsApp",
+      "type": "WHATSAPP_CHAT",
+      "indent": true,
+      "parts": [
+        {
+          "isPill": false,
+          "value": "WhatsApp +91"
+        },
+        {
+          "isPill": true,
+          "key": "phone",
+          "value": "[Input]",
+          "freeText": true
+        },
+        {
+          "isPill": false,
+          "value": "text"
+        },
+        {
+          "isPill": true,
+          "key": "msg",
+          "value": "",
+          "freeText": true
+        }
+      ]
+    },
+    {
+      "id": "wa_endif_4",
+      "role": "LOGIC",
+      "badge": "End If",
+      "type": "END_IF",
+      "indent": false,
+      "parts": [
+        {
+          "isPill": false,
+          "value": "End If condition block"
+        }
+      ]
+    }
+  ]
+}

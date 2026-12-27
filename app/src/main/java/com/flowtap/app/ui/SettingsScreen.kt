@@ -77,6 +77,29 @@ fun SettingsScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { onRefreshPermissions() }
 
+    val jsonFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val content = runCatching {
+                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull().orEmpty()
+            if (content.isBlank()) {
+                importFeedback = "Selected file is empty or unreadable."
+                showImportDialog = true
+            } else if (onImportJson(content)) {
+                android.widget.Toast.makeText(ctx, "Shortcut JSON imported!", android.widget.Toast.LENGTH_SHORT).show()
+                showImportDialog = false
+                jsonText = ""
+                importFeedback = ""
+            } else {
+                jsonText = content
+                importFeedback = "Invalid FlowTap JSON format."
+                showImportDialog = true
+            }
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
@@ -421,14 +444,23 @@ fun SettingsScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Backup & Share", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Import a FlowTap shortcut JSON copied from a friend or backup.",
+                            "Import a FlowTap shortcut from a .json file or pasted JSON text.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Button(
-                            onClick = { importFeedback = ""; jsonText = ""; showImportDialog = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Import Shortcut JSON") }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    importFeedback = ""
+                                    jsonFileLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Pick .json File") }
+                            FilledTonalButton(
+                                onClick = { importFeedback = ""; jsonText = ""; showImportDialog = true },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Paste JSON") }
+                        }
                     }
                 }
             }
@@ -440,7 +472,7 @@ fun SettingsScreen(
             onDismissRequest = { showImportDialog = false },
             title = { Text("Import Shortcut JSON") },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = jsonText,
                         onValueChange = { jsonText = it },
@@ -449,8 +481,13 @@ fun SettingsScreen(
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    TextButton(
+                        onClick = { jsonFileLauncher.launch(arrayOf("application/json", "text/*", "*/*")) },
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text("Or choose a .json file from storage")
+                    }
                     if (importFeedback.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
                         Text(importFeedback, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -458,6 +495,7 @@ fun SettingsScreen(
             confirmButton = {
                 Button(onClick = {
                     if (onImportJson(jsonText)) {
+                        android.widget.Toast.makeText(ctx, "Shortcut JSON imported!", android.widget.Toast.LENGTH_SHORT).show()
                         showImportDialog = false
                     } else {
                         importFeedback = "Invalid FlowTap JSON format."

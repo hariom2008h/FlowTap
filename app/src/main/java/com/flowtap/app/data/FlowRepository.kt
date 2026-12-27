@@ -48,22 +48,28 @@ class FlowRepository(context: Context) {
         prefs.edit().putBoolean("keep_alive_enabled", enabled).apply()
     }
 
-    fun loadShortcuts(): List<ShortcutFlow> {
+    fun loadShortcuts(): List<ShortcutFlow> = synchronized(com.flowtap.app.service.FlowHealthTracker.repoIoLock) {
         if (!shortcutsFile.exists()) return defaultShortcuts()
         return runCatching {
             json.decodeFromString<List<ShortcutFlow>>(shortcutsFile.readText())
         }.getOrElse { defaultShortcuts() }
     }
 
-    fun saveShortcuts(list: List<ShortcutFlow>) {
-        runCatching { shortcutsFile.writeText(json.encodeToString(list)) }
+    fun saveShortcuts(list: List<ShortcutFlow>) = synchronized(com.flowtap.app.service.FlowHealthTracker.repoIoLock) {
+        runCatching {
+            val tmp = File(shortcutsFile.parentFile, "${shortcutsFile.name}.tmp")
+            tmp.writeText(json.encodeToString(list))
+            if (!tmp.renameTo(shortcutsFile)) {
+                shortcutsFile.writeText(tmp.readText())
+                tmp.delete()
+            }
+        }
     }
 
     fun exportShortcutJson(flow: ShortcutFlow): String = json.encodeToString(flow)
 
-    fun importShortcutJson(raw: String): ShortcutFlow? = runCatching {
-        json.decodeFromString<ShortcutFlow>(raw).copy(id = "json-${System.currentTimeMillis()}")
-    }.getOrNull()
+    fun importShortcutJson(raw: String, idSuffix: Long = System.currentTimeMillis()): ShortcutFlow? =
+        parseShortcutJson(raw, json)?.copy(id = "json-$idSuffix")
 
     fun loadLogs(): List<ActivityLog> {
         if (!logsFile.exists()) return defaultLogs()
@@ -77,6 +83,22 @@ class FlowRepository(context: Context) {
     }
 
     companion object {
+        private val defaultJson = Json { ignoreUnknownKeys = true; prettyPrint = true }
+
+        fun parseShortcutJson(raw: String, parser: Json = defaultJson): ShortcutFlow? = runCatching {
+            val cleaned = raw.trim().removePrefix("\uFEFF").let { text ->
+                val fence = Regex("```(?:json)?\\s*([\\s\\S]*?)```", RegexOption.IGNORE_CASE).find(text)
+                fence?.groupValues?.getOrNull(1)?.trim() ?: text
+            }
+            if (cleaned.isBlank()) return@runCatching null
+            val element = parser.parseToJsonElement(cleaned)
+            val obj = when (element) {
+                is kotlinx.serialization.json.JsonArray -> element.firstOrNull()
+                else -> element
+            } ?: return@runCatching null
+            parser.decodeFromJsonElement(ShortcutFlow.serializer(), obj)
+        }.getOrNull()
+
         fun stepCatalog(): List<CatalogEntry> = ActionCatalog.all()
         fun galleryTemplates(): List<GalleryTemplate> = GalleryCatalog.all()
 
